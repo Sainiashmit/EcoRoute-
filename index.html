@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoRoute | E-Waste Pickup & Routing Optimizer</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    
+    <!-- Leaflet Routing Machine CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+
+    <!-- Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet" />
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <!-- Auth Overlay -->
+    <div id="auth-overlay" class="auth-overlay flex-center">
+        <div class="auth-card glass-card">
+            <div class="logo auth-logo">
+                <i class="ri-leaf-line"></i>
+                <span>EcoRoute</span>
+            </div>
+            <h2>Welcome Back</h2>
+            <p>Login to schedule pickups and track your E-waste.</p>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-email">Email Address</label>
+                    <input type="email" id="login-email" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" value="password" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-role">Account Type</label>
+                    <select id="login-role" required>
+                        <option value="customer">Customer (Schedule Pickups)</option>
+                        <option value="admin">Driver / Admin Dashboard</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-primary">
+                    <i class="ri-login-circle-line"></i> Login
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="app-container" id="app-container" style="display: none;">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <i class="ri-leaf-line"></i>
+                <span>EcoRoute</span>
+            </div>
+
+            <ul class="nav-links">
+                <!-- Customer Only -->
+                <li class="active nav-customer" data-view="schedule-view">
+                    <i class="ri-calendar-event-line"></i>
+                    <span>Schedule Pickup</span>
+                </li>
+
+                <!-- Admin Only -->
+                <li class="nav-section nav-admin">Admin Dashboard</li>
+                <li class="nav-admin" data-view="dashboard-view">
+                    <i class="ri-dashboard-line"></i>
+                    <span>Dashboard</span>
+                </li>
+                <li class="nav-admin" data-view="bins-map-view">
+                    <i class="ri-map-pin-2-line"></i>
+                    <span>Bins Map</span>
+                </li>
+                <li class="nav-admin" data-view="routes-view">
+                    <i class="ri-route-line"></i>
+                    <span>Routes Optimizer</span>
+                </li>
+                <li class="nav-admin" data-view="vehicles-view">
+                    <i class="ri-truck-line"></i>
+                    <span>Vehicles</span>
+                </li>
+                <li class="nav-admin" data-view="analytics-view">
+                    <i class="ri-bar-chart-box-line"></i>
+                    <span>Analytics</span>
+                </li>
+            </ul>
+
+            <div class="nav-footer">
+                <p>E-Waste Management</p>
+                <small>Alpha Version 1.0</small>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Bar -->
+            <header class="topbar">
+                <h1 id="view-title">Schedule a Pickup</h1>
+                <div class="user-profile">
+                    <span id="display-user-name" class="user-name-text"></span>
+                    <div class="avatar">
+                        <i class="ri-user-smile-line"></i>
+                    </div>
+                    <button id="btn-logout" class="btn-icon" title="Logout">
+                        <i class="ri-logout-box-r-line"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- View 1: Schedule Pickup (Customer) -->
+            <section id="schedule-view" class="view active-view">
+                <div class="glass-card full-width">
+                    <div class="card-header">
+                        <h2>Request E-Waste Collection</h2>
+                        <p>Help the planet by responsibly recycling your old electronics.</p>
+                    </div>
+
+                    <form id="pickup-form">
+                        <div class="form-group">
+                            <label for="customer-name">Full Name</label>
+                            <input type="text" id="customer-name" placeholder="John Doe" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="pickup-address">Pickup Address</label>
+                            <!-- In a real world, this would use Places Autocomplete -->
+                            <div style="display: flex; gap: 8px;">
+                                <input type="text" id="pickup-address" placeholder="123 Example St, City, Country" style="flex: 1;" required>
+                                <button type="button" id="btn-use-location" class="btn-secondary" style="padding: 14px 16px;" title="Use Current Location">
+                                    <i class="ri-focus-3-line"></i>
+                                </button>
+                                <button type="button" id="btn-nearest-bin" class="btn-secondary" style="white-space: nowrap; padding: 14px 16px;">
+                                    <i class="ri-map-pin-2-line"></i> Nearest Bin
+                                </button>
+                            </div>
+                            <small class="hint">Please provide a valid address with city and country, or share your exact location.</small>
+                        </div>
+
+                        <!-- Dropoff Bin Selection Area (Hidden initially) -->
+                        <div id="nearest-bin-result" style="display: none; background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.3); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 20px;">
+                            <h4 style="color: var(--accent); margin-bottom: 8px; font-size: 15px;"><i class="ri-delete-bin-5-line"></i> Closest Drop-off Bin Found</h4>
+                            <p id="nearest-bin-details" style="font-size: 14px; margin-bottom: 12px; color: var(--text-main);"></p>
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text-main);">
+                                <input type="checkbox" id="use-dropoff-bin" style="width: auto; padding: 0;">
+                                <span>I will drop off my e-waste at this bin instead of requesting a truck pickup.</span>
+                            </label>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="ewaste-type">Primary E-Waste Category</label>
+                                <select id="ewaste-type" required>
+                                    <option value="" disabled selected>Select an option</option>
+                                    <option value="computers">Computers & Laptops</option>
+                                    <option value="phones">Mobile Phones & Tablets</option>
+                                    <option value="appliances">Small Appliances</option>
+                                    <option value="batteries">Batteries & Accessories</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="quantity">Approximate Quantity / Weight (kg)</label>
+                                <input type="number" id="quantity" min="1" placeholder="e.g. 5" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="instructions">Special Instructions</label>
+                            <textarea id="instructions" rows="3"
+                                placeholder="Any specific details for the driver?"></textarea>
+                        </div>
+
+                        <button type="submit" class="btn-primary">
+                            <i class="ri-truck-line"></i> Schedule Pickup
+                        </button>
+                    </form>
+                </div>
+
+                <div class="scheduled-list-container">
+                    <h3>Your Scheduled Pickups</h3>
+                    <div class="list-cards" id="customer-pickups">
+                        <!-- Filled by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin View 1: Dashboard -->
+            <section id="dashboard-view" class="view">
+                <div class="kpi-grid">
+                    <div class="kpi-card glass-card">
+                        <div class="kpi-icon"><i class="ri-delete-bin-5-line"></i></div>
+                        <div class="kpi-info">
+                            <h3>0</h3>
+                            <p>Active Bins</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card glass-card">
+                        <div class="kpi-icon text-danger"><i class="ri-alert-line"></i></div>
+                        <div class="kpi-info">
+                            <h3>0</h3>
+                            <p>Priority Alerts</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card glass-card">
+                        <div class="kpi-icon text-accent"><i class="ri-truck-line"></i></div>
+                        <div class="kpi-info">
+                            <h3>0</h3>
+                            <p>Trucks Out</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card glass-card">
+                        <div class="kpi-icon text-primary"><i class="ri-funds-line"></i></div>
+                        <div class="kpi-info">
+                            <h3>₹0</h3>
+                            <p>Savings</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="chart-container glass-card">
+                        <h3>Waste Type Distribution</h3>
+                        <canvas id="waste-pie-chart"></canvas>
+                    </div>
+                    <div class="table-container glass-card">
+                        <h3>Recent Activity</h3>
+                        <div class="table-responsive">
+                            <table class="activity-table" id="activity-table">
+                                <!-- Filled by JS -->
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin View 2: Bins Map -->
+            <section id="bins-map-view" class="view">
+                <div class="full-map-container glass-card">
+                    <div id="bins-map"></div>
+                </div>
+            </section>
+
+            <!-- Admin View 3: Routes (Driver Optimizer) -->
+            <section id="routes-view" class="view">
+                <div class="optimizer-layout">
+                    <!-- Sidebar: List of route stops -->
+                    <div class="route-panel glass-card">
+                        <div class="panel-header">
+                            <h2>Optimized Route</h2>
+                            <div style="display:flex; gap:8px;">
+                                <button id="btn-optimize" class="btn-secondary">
+                                    <i class="ri-magic-line"></i> Re-Run DVRPTW
+                                </button>
+                                <button id="btn-clear-all" class="btn-cancel">
+                                    <i class="ri-delete-bin-line"></i> Clear All
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="stats-row">
+                            <div class="stat-box">
+                                <span class="stat-value" id="total-stops">0</span>
+                                <span class="stat-label">Stops</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-value" id="est-distance">0 km</span>
+                                <span class="stat-label">Distance</span>
+                            </div>
+                        </div>
+
+                        <!-- Timeline controls -->
+                        <div class="timeline-controls">
+                            <label for="route-timeline">Route Timeline Preview</label>
+                            <input type="range" id="route-timeline" min="0" max="100" value="0">
+                        </div>
+
+                        <ul class="route-list" id="route-stops">
+                            <!-- Filled by JS -->
+                            <div class="empty-state">
+                                <i class="ri-map-pin-line"></i>
+                                <p>No scheduled pickups found. Route empty.</p>
+                            </div>
+                        </ul>
+                    </div>
+
+                    <!-- Map Container -->
+                    <div class="map-container glass-card">
+                        <div id="routes-map"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin View 4: Vehicles -->
+            <section id="vehicles-view" class="view">
+                <div class="glass-card full-width">
+                    <div class="card-header">
+                        <h2>Live GPS Tracking & Fleet Status</h2>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="vehicles-table" id="vehicles-table">
+                            <thead>
+                                <tr>
+                                    <th>Vehicle ID</th>
+                                    <th>Driver</th>
+                                    <th>Status</th>
+                                    <th>Capacity</th>
+                                    <th>Maintenance</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vehicles-tbody">
+                                <!-- Filled by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin View 5: Analytics -->
+            <section id="analytics-view" class="view">
+                <div class="analytics-grid">
+                    <div class="chart-container glass-card span-2">
+                        <h3>Fixed Schedule vs EPSRO (Optimization)</h3>
+                        <canvas id="comparison-chart"></canvas>
+                    </div>
+                    <div class="chart-container glass-card">
+                        <h3>Weekly CO2 Savings (kg)</h3>
+                        <canvas id="co2-chart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Leaflet Map JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+        
+    <!-- Leaflet Routing Machine JS -->
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+    <!-- Custom App Logic -->
+    <script src="app.js"></script>
+</body>
+
+</html>
